@@ -36,11 +36,10 @@ import java.util.List;
 public class OrbitClient implements ClientModInitializer {
     private static final double RADIUS = 1.2;
     private static final double HEIGHT = 1.1;
-    private static final float HALF_SIZE = 0.25f;
     private static final int FULL_BRIGHT = 0xF000F0;
 
     private final Path folder = FabricLoader.getInstance().getConfigDir().resolve("orbit");
-    private static final int MAX_PICTURES = 8;
+    static final int MAX_PICTURES = 8;
     private final Identifier[] textures = new Identifier[MAX_PICTURES];
     private final String[] loaded = new String[MAX_PICTURES];
     private final boolean[] ready = new boolean[MAX_PICTURES];
@@ -59,13 +58,18 @@ public class OrbitClient implements ClientModInitializer {
             new KeyMapping("key.orbit.menu", GLFW.GLFW_KEY_O, KeyMapping.Category.MISC));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menuKey.consumeClick()) {
-                if (client.screen == null) client.setScreen(new OrbitScreen(settings));
+                if (client.screen == null) client.setScreen(new OrbitScreen(this, settings));
             }
             if (ticks++ % 40 == 0) {
                 for (int i = 0; i < MAX_PICTURES; i++) reload(client, i);
             }
         });
         WorldRenderEvents.AFTER_ENTITIES.register(this::render);
+    }
+
+    /** The texture of picture i, or null if there is no such picture. */
+    Identifier picture(int i) {
+        return ready[i] ? textures[i] : null;
     }
 
     private void reload(Minecraft client, int i) {
@@ -116,7 +120,7 @@ public class OrbitClient implements ClientModInitializer {
         if (player == null || player.isInvisible()) return;
         List<Identifier> pictures = new ArrayList<>();
         for (int i = 0; i < MAX_PICTURES; i++) {
-            if (ready[i]) pictures.add(textures[i]);
+            if (ready[i] && !settings.isHidden(i)) pictures.add(textures[i]);
         }
         if (pictures.isEmpty()) return;
 
@@ -126,6 +130,7 @@ public class OrbitClient implements ClientModInitializer {
         turns = (turns + (now - lastFrame) / 1000.0 * settings.speed) % 1.0;
         lastFrame = now;
         PoseStack matrices = context.matrices();
+        float half = (float) (settings.size / 2);
 
         for (int ring = 0; ring < settings.orbits; ring++) {
             double height = HEIGHT + (ring - (settings.orbits - 1) / 2.0) * 0.5;
@@ -142,10 +147,10 @@ public class OrbitClient implements ClientModInitializer {
                 context.commandQueue().submitCustomGeometry(matrices,
                     RenderTypes.entityTranslucent(pictures.get((ring + i) % pictures.size())),
                     (pose, buffer) -> {
-                        vertex(pose, buffer, -HALF_SIZE, -HALF_SIZE, 0, 1);
-                        vertex(pose, buffer, HALF_SIZE, -HALF_SIZE, 1, 1);
-                        vertex(pose, buffer, HALF_SIZE, HALF_SIZE, 1, 0);
-                        vertex(pose, buffer, -HALF_SIZE, HALF_SIZE, 0, 0);
+                        vertex(pose, buffer, -half, -half, 0, 1);
+                        vertex(pose, buffer, half, -half, 1, 1);
+                        vertex(pose, buffer, half, half, 1, 0);
+                        vertex(pose, buffer, -half, half, 0, 0);
                     });
                 matrices.popPose();
             }
