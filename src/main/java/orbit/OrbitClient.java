@@ -29,8 +29,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Pictures come from config/orbit/1.png|jpg and 2.png|jpg and are reloaded when the files change. */
+/** Pictures come from config/orbit/1.png|jpg up to 8.png|jpg and are reloaded when the files change. */
 public class OrbitClient implements ClientModInitializer {
     private static final double RADIUS = 1.2;
     private static final double HEIGHT = 1.1;
@@ -38,11 +40,10 @@ public class OrbitClient implements ClientModInitializer {
     private static final int FULL_BRIGHT = 0xF000F0;
 
     private final Path folder = FabricLoader.getInstance().getConfigDir().resolve("orbit");
-    private final Identifier[] textures = {
-        Identifier.fromNamespaceAndPath("orbit", "picture1"),
-        Identifier.fromNamespaceAndPath("orbit", "picture2")
-    };
-    private final String[] loaded = new String[2];
+    private static final int MAX_PICTURES = 8;
+    private final Identifier[] textures = new Identifier[MAX_PICTURES];
+    private final String[] loaded = new String[MAX_PICTURES];
+    private final boolean[] ready = new boolean[MAX_PICTURES];
     private int ticks;
     private double turns;
     private long lastFrame = System.currentTimeMillis();
@@ -51,6 +52,9 @@ public class OrbitClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         settings = Settings.load(folder.resolve("settings.properties"));
+        for (int i = 0; i < MAX_PICTURES; i++) {
+            textures[i] = Identifier.fromNamespaceAndPath("orbit", "picture" + (i + 1));
+        }
         KeyMapping menuKey = KeyBindingHelper.registerKeyBinding(
             new KeyMapping("key.orbit.menu", GLFW.GLFW_KEY_O, KeyMapping.Category.MISC));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -58,7 +62,7 @@ public class OrbitClient implements ClientModInitializer {
                 if (client.screen == null) client.setScreen(new OrbitScreen(settings));
             }
             if (ticks++ % 40 == 0) {
-                for (int i = 0; i < 2; i++) reload(client, i);
+                for (int i = 0; i < MAX_PICTURES; i++) reload(client, i);
             }
         });
         WorldRenderEvents.AFTER_ENTITIES.register(this::render);
@@ -72,6 +76,9 @@ public class OrbitClient implements ClientModInitializer {
             String stamp = Files.exists(file) ? file + ":" + Files.getLastModifiedTime(file).toMillis() : "default";
             if (stamp.equals(loaded[i])) return;
             loaded[i] = stamp;
+            ready[i] = false;
+            // Only the first two have a placeholder; 3-8 show up when their file exists.
+            if (i >= 2 && !Files.exists(file)) return;
 
             BufferedImage source = Files.exists(file) ? ImageIO.read(file.toFile()) : placeholder(i);
             if (source == null) throw new IOException("Not a PNG or JPG: " + file);
@@ -88,6 +95,7 @@ public class OrbitClient implements ClientModInitializer {
             ImageIO.write(square, "png", png);
             NativeImage image = NativeImage.read(png.toByteArray());
             client.getTextureManager().register(textures[i], new DynamicTexture(() -> "orbit picture", image));
+            ready[i] = true;
         } catch (IOException e) {
             System.err.println("[orbit] " + e.getMessage());
         }
@@ -105,7 +113,12 @@ public class OrbitClient implements ClientModInitializer {
     private void render(WorldRenderContext context) {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
-        if (player == null || player.isInvisible() || loaded[0] == null || loaded[1] == null) return;
+        if (player == null || player.isInvisible()) return;
+        List<Identifier> pictures = new ArrayList<>();
+        for (int i = 0; i < MAX_PICTURES; i++) {
+            if (ready[i]) pictures.add(textures[i]);
+        }
+        if (pictures.isEmpty()) return;
 
         CameraRenderState camera = context.worldState().cameraRenderState;
         Vec3 pos = player.getPosition(client.getDeltaTracker().getGameTimeDeltaPartialTick(true));
@@ -127,7 +140,7 @@ public class OrbitClient implements ClientModInitializer {
                     pos.z + Math.sin(a) * RADIUS - camera.pos.z);
                 matrices.mulPose(camera.orientation);
                 context.commandQueue().submitCustomGeometry(matrices,
-                    RenderTypes.entityTranslucent(textures[(ring + i) % 2]),
+                    RenderTypes.entityTranslucent(pictures.get((ring + i) % pictures.size())),
                     (pose, buffer) -> {
                         vertex(pose, buffer, -HALF_SIZE, -HALF_SIZE, 0, 1);
                         vertex(pose, buffer, HALF_SIZE, -HALF_SIZE, 1, 1);
