@@ -5,9 +5,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -16,6 +18,8 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
+
+import org.lwjgl.glfw.GLFW;
 
 import javax.imageio.ImageIO;
 import java.awt.Color;
@@ -31,7 +35,6 @@ public class OrbitClient implements ClientModInitializer {
     private static final double RADIUS = 1.2;
     private static final double HEIGHT = 1.1;
     private static final float HALF_SIZE = 0.25f;
-    private static final double PERIOD_MS = 3000.0;
     private static final int FULL_BRIGHT = 0xF000F0;
 
     private final Path folder = FabricLoader.getInstance().getConfigDir().resolve("orbit");
@@ -41,10 +44,19 @@ public class OrbitClient implements ClientModInitializer {
     };
     private final String[] loaded = new String[2];
     private int ticks;
+    private double turns;
+    private long lastFrame = System.currentTimeMillis();
+    private Settings settings;
 
     @Override
     public void onInitializeClient() {
+        settings = Settings.load(folder.resolve("settings.properties"));
+        KeyMapping menuKey = KeyBindingHelper.registerKeyBinding(
+            new KeyMapping("key.orbit.menu", GLFW.GLFW_KEY_O, KeyMapping.Category.MISC));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (menuKey.consumeClick()) {
+                if (client.screen == null) client.setScreen(new OrbitScreen(settings));
+            }
             if (ticks++ % 40 == 0) {
                 for (int i = 0; i < 2; i++) reload(client, i);
             }
@@ -97,25 +109,33 @@ public class OrbitClient implements ClientModInitializer {
 
         CameraRenderState camera = context.worldState().cameraRenderState;
         Vec3 pos = player.getPosition(client.getDeltaTracker().getGameTimeDeltaPartialTick(true));
-        double angle = (System.currentTimeMillis() % (long) PERIOD_MS) / PERIOD_MS * Math.PI * 2;
+        long now = System.currentTimeMillis();
+        turns = (turns + (now - lastFrame) / 1000.0 * settings.speed) % 1.0;
+        lastFrame = now;
         PoseStack matrices = context.matrices();
 
-        for (int i = 0; i < 2; i++) {
-            double a = angle + i * Math.PI;
-            matrices.pushPose();
-            matrices.translate(
-                pos.x + Math.cos(a) * RADIUS - camera.pos.x,
-                pos.y + HEIGHT - camera.pos.y,
-                pos.z + Math.sin(a) * RADIUS - camera.pos.z);
-            matrices.mulPose(camera.orientation);
-            context.commandQueue().submitCustomGeometry(matrices, RenderTypes.entityTranslucent(textures[i]),
-                (pose, buffer) -> {
-                    vertex(pose, buffer, -HALF_SIZE, -HALF_SIZE, 0, 1);
-                    vertex(pose, buffer, HALF_SIZE, -HALF_SIZE, 1, 1);
-                    vertex(pose, buffer, HALF_SIZE, HALF_SIZE, 1, 0);
-                    vertex(pose, buffer, -HALF_SIZE, HALF_SIZE, 0, 0);
-                });
-            matrices.popPose();
+        for (int ring = 0; ring < settings.orbits; ring++) {
+            double height = HEIGHT + (ring - (settings.orbits - 1) / 2.0) * 0.5;
+            // Neighbouring orbits turn in opposite directions.
+            double angle = (ring % 2 == 0 ? turns : -turns) * Math.PI * 2;
+            for (int i = 0; i < settings.pictures; i++) {
+                double a = angle + i * Math.PI * 2 / settings.pictures;
+                matrices.pushPose();
+                matrices.translate(
+                    pos.x + Math.cos(a) * RADIUS - camera.pos.x,
+                    pos.y + height - camera.pos.y,
+                    pos.z + Math.sin(a) * RADIUS - camera.pos.z);
+                matrices.mulPose(camera.orientation);
+                context.commandQueue().submitCustomGeometry(matrices,
+                    RenderTypes.entityTranslucent(textures[(ring + i) % 2]),
+                    (pose, buffer) -> {
+                        vertex(pose, buffer, -HALF_SIZE, -HALF_SIZE, 0, 1);
+                        vertex(pose, buffer, HALF_SIZE, -HALF_SIZE, 1, 1);
+                        vertex(pose, buffer, HALF_SIZE, HALF_SIZE, 1, 0);
+                        vertex(pose, buffer, -HALF_SIZE, HALF_SIZE, 0, 0);
+                    });
+                matrices.popPose();
+            }
         }
     }
 
