@@ -1,0 +1,47 @@
+{
+ "petrik1": {
+  "sounds": [
+   "petrik:petrik1"
+  ]
+ },
+ "petrik2": {
+  "sounds": [
+   "petrik:petrik2"
+  ]
+ },
+ "petrik3": {
+  "sounds": [
+   "petrik:petrik3"
+  ]
+ },
+ "petrik4": {
+  "sounds": [
+   "petrik:petrik4"
+  ]
+ },
+ "petrik5": {
+  "sounds": [
+   "petrik:petrik5"
+  ]
+ },
+ "petrik6": {
+  "sounds": [
+   "petrik:petrik6"
+  ]
+ },
+ "petrik7": {
+  "sounds": [
+   "petrik:petrik7"
+  ]
+ },
+ "petrik8": {
+  "sounds": [
+   "petrik:petrik8"
+  ]
+ },
+ "zheltik_hello": {
+  "sounds": [
+   "petrik:zheltik_hello"
+  ]
+ }
+}

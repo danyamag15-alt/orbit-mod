@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "petrik",
+  "version": "${version}",
+  "name": "Петрик Капусточка",
+  "description": "Зайчик Петрик и цыплёнок Жёлтик бегают рядом. Посмотри на них и нажми E, чтобы погладить.",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.petrik.PetrikMod"] },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
