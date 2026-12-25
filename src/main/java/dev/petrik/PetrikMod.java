@@ -2,8 +2,11 @@ package dev.petrik;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.text.Text;
@@ -11,6 +14,8 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+
+import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +34,16 @@ public class PetrikMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         CompanionRenderer renderer = new CompanionRenderer();
+        Settings.load(all);
+        KeyBinding menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.petrik.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, KeyBinding.Category.MISC));
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            while (menuKey.wasPressed()) {
+                if (mc.currentScreen == null) {
+                    mc.setScreen(new MenuScreen(all));
+                }
+            }
+        });
         // START, а не END: надо забрать нажатие E раньше, чем игра откроет инвентарь.
         ClientTickEvents.START_CLIENT_TICK.register(this::handleInput);
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
@@ -78,6 +93,9 @@ public class PetrikMod implements ClientModInitializer {
 
         Companion found = null;
         for (Companion c : all) {
+            if (!c.enabled) {
+                continue;
+            }
             Box box = new Box(c.x - 0.45, c.y, c.z - 0.45, c.x + 0.45, c.y + 1.15, c.z + 0.45);
             Optional<Vec3d> point = box.raycast(eye, end);
             if (point.isPresent() && eye.squaredDistanceTo(point.get()) < best) {
@@ -101,6 +119,9 @@ public class PetrikMod implements ClientModInitializer {
             return;
         }
         for (Companion c : all) {
+            if (!c.enabled) {
+                continue;
+            }
             c.tick(mc, c == petrik ? zheltik : petrik);
             if (c.isPetted() && c.petAge() % 7 == 0) {
                 double dx = (mc.world.random.nextDouble() - 0.5) * 0.7;

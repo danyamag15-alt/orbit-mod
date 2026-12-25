@@ -33,6 +33,9 @@ public class CompanionRenderer {
         MatrixStack matrices = context.matrices();
 
         for (Companion c : companions) {
+            if (!c.enabled) {
+                continue;
+            }
             double x = MathHelper.lerp(delta, c.prevX, c.x);
             double y = MathHelper.lerp(delta, c.prevY, c.y);
             double z = MathHelper.lerp(delta, c.prevZ, c.z);

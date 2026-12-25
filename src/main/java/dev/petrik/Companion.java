@@ -36,6 +36,7 @@ public class Companion {
 
     public final Kind kind;
     private final double side;
+    boolean enabled = true;
 
     public double x, y, z;
     double prevX, prevY, prevZ;
@@ -149,7 +150,7 @@ public class Companion {
         }
 
         double ox = x - other.x, oz = z - other.z;
-        boolean crowded = ox * ox + oz * oz < 0.6 && side > 0;
+        boolean crowded = other.enabled && ox * ox + oz * oz < 0.6 && side > 0;
         if (dist > 2.6 || crowded) {
             // цель: чуть не доходя до игрока и немного сбоку
             double nx = dist < 0.01 ? 1 : dx / dist, nz = dist < 0.01 ? 0 : dz / dist;
